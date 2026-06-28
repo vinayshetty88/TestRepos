@@ -1,0 +1,1880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>V.S. — Digital Twin // Personal OS</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg: #03070c;
+  --bg-2: #06101a;
+  --ink: #e6f7ff;
+  --ink-2: #8aa9bd;
+  --ink-3: #4a6577;
+  --cyan: #00e5ff;
+  --cyan-dim: #1c7a8e;
+  --amber: #ffb74d;
+  --red: #ff5577;
+  --line: rgba(0, 229, 255, 0.14);
+  --line-2: rgba(0, 229, 255, 0.06);
+  --glass: rgba(8, 22, 34, 0.55);
+}
+
+html, body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-weight: 300;
+  letter-spacing: 0.01em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+}
+
+.mono {
+  font-family: 'SF Mono', ui-monospace, 'JetBrains Mono', 'Menlo', Consolas, monospace;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+/* Background ambient */
+.ambient {
+  position: fixed; inset: 0; z-index: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 40%, rgba(0, 100, 140, 0.18), transparent 60%),
+    radial-gradient(ellipse 60% 40% at 80% 80%, rgba(0, 50, 90, 0.15), transparent 70%),
+    radial-gradient(ellipse 40% 50% at 15% 85%, rgba(0, 200, 255, 0.06), transparent 70%),
+    var(--bg);
+  pointer-events: none;
+}
+
+/* Grid floor */
+.grid-floor {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(0, 229, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 229, 255, 0.04) 1px, transparent 1px);
+  background-size: 80px 80px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 50%, black 0%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 50%, black 0%, transparent 75%);
+  animation: gridDrift 40s linear infinite;
+}
+
+@keyframes gridDrift {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 80px 80px, 80px 80px; }
+}
+
+/* Scanlines overlay */
+.scanlines {
+  position: fixed; inset: 0; z-index: 999; pointer-events: none;
+  background: repeating-linear-gradient(
+    180deg,
+    transparent 0,
+    transparent 3px,
+    rgba(0, 229, 255, 0.012) 3px,
+    rgba(0, 229, 255, 0.012) 4px
+  );
+  mix-blend-mode: screen;
+}
+
+.scan-sweep {
+  position: fixed; inset: 0; z-index: 998; pointer-events: none;
+  background: linear-gradient(180deg,
+    transparent 0%,
+    transparent 48%,
+    rgba(0, 229, 255, 0.08) 50%,
+    transparent 52%,
+    transparent 100%);
+  animation: sweepDown 8s linear infinite;
+}
+
+@keyframes sweepDown {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(100%); }
+}
+
+/* === BOOT === */
+.boot {
+  position: fixed; inset: 0; z-index: 10000;
+  background: #000;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  font-family: 'SF Mono', ui-monospace, monospace;
+  color: var(--cyan);
+  transition: opacity 0.8s ease;
+}
+
+.boot.done { opacity: 0; pointer-events: none; }
+
+.boot-ring {
+  position: relative;
+  width: 220px; height: 220px;
+  margin-bottom: 40px;
+}
+
+.boot-ring::before, .boot-ring::after {
+  content: ''; position: absolute; inset: 0;
+  border-radius: 50%;
+  border: 1px solid var(--cyan);
+}
+
+.boot-ring::before {
+  border-top-color: transparent;
+  border-right-color: transparent;
+  animation: spin 1.4s linear infinite;
+}
+
+.boot-ring::after {
+  inset: 18px;
+  border-color: rgba(0, 229, 255, 0.3);
+  border-bottom-color: transparent;
+  animation: spin 2.4s linear infinite reverse;
+}
+
+.boot-core {
+  position: absolute;
+  inset: 50%;
+  width: 60px; height: 60px;
+  margin: -30px 0 0 -30px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--cyan) 0%, transparent 70%);
+  animation: corePulse 1.6s ease-in-out infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes corePulse {
+  0%, 100% { opacity: 0.6; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+.boot-title {
+  font-size: 11px; letter-spacing: 0.5em;
+  color: var(--ink-2); margin-bottom: 8px;
+}
+
+.boot-name {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+  font-size: 28px; font-weight: 200; letter-spacing: 0.1em;
+  color: var(--ink); margin-bottom: 26px;
+}
+
+.boot-lines {
+  font-size: 11px; min-height: 140px;
+  width: 480px; max-width: 90vw;
+  color: var(--ink-2);
+}
+
+.boot-line {
+  opacity: 0;
+  display: flex; gap: 12px;
+  margin-bottom: 4px;
+}
+
+.boot-line.show { animation: fadeIn 0.2s forwards; }
+
+.boot-line .ok { color: var(--cyan); margin-left: auto; }
+
+@keyframes fadeIn { to { opacity: 1; } }
+
+/* === HUD LAYOUT === */
+.hud {
+  position: relative; z-index: 5;
+  height: 100vh; width: 100vw;
+  display: grid;
+  grid-template-rows: 56px 1fr 84px;
+  grid-template-columns: 320px 1fr 360px;
+  grid-template-areas:
+    "top    top     top"
+    "left   center  right"
+    "bottom bottom  bottom";
+  gap: 0;
+  opacity: 0;
+  transition: opacity 1s ease 0.4s;
+}
+
+.hud.live { opacity: 1; }
+
+/* === TOP BAR === */
+.top {
+  grid-area: top;
+  display: flex; align-items: center;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--line);
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+  gap: 28px;
+}
+
+.brand {
+  display: flex; align-items: center; gap: 12px;
+  font-size: 12px; letter-spacing: 0.18em;
+}
+
+.brand-mark {
+  width: 22px; height: 22px;
+  position: relative;
+}
+
+.brand-mark::before, .brand-mark::after {
+  content: ''; position: absolute; inset: 0;
+  border-radius: 50%;
+  border: 1px solid var(--cyan);
+}
+
+.brand-mark::before {
+  animation: spin 6s linear infinite;
+  border-top-color: transparent;
+}
+
+.brand-mark::after {
+  inset: 5px;
+  background: var(--cyan);
+  border: none;
+  opacity: 0.8;
+  animation: corePulse 2s ease-in-out infinite;
+}
+
+.brand-name { color: var(--ink); font-weight: 500; }
+.brand-os { color: var(--ink-3); }
+
+.top-sep {
+  width: 1px; height: 24px; background: var(--line);
+}
+
+.top-stat {
+  display: flex; flex-direction: column; gap: 1px;
+  font-size: 10px;
+}
+
+.top-stat .k {
+  color: var(--ink-3); letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.top-stat .v {
+  color: var(--ink); font-size: 12px;
+}
+
+.top-stat .v.cyan { color: var(--cyan); }
+
+.top-spacer { flex: 1; }
+
+.status-pill {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 100px;
+  font-size: 10px; letter-spacing: 0.15em;
+  background: rgba(0, 229, 255, 0.05);
+}
+
+.status-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 10px var(--cyan);
+  animation: corePulse 1.6s ease-in-out infinite;
+}
+
+.status-pill.warn { background: rgba(255, 183, 77, 0.06); border-color: rgba(255, 183, 77, 0.2); }
+.status-pill.warn .status-dot { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+
+/* === LEFT PANEL === */
+.left {
+  grid-area: left;
+  border-right: 1px solid var(--line);
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+  overflow-y: auto;
+  padding: 20px 18px;
+}
+
+.panel-title {
+  font-size: 10px; letter-spacing: 0.2em;
+  color: var(--ink-3); text-transform: uppercase;
+  margin-bottom: 14px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+
+.panel-title::after {
+  content: ''; flex: 1; height: 1px;
+  background: var(--line); margin-left: 12px;
+}
+
+/* Digital twin avatar */
+.twin {
+  position: relative;
+  width: 100%; aspect-ratio: 1;
+  margin-bottom: 22px;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.twin-rings {
+  position: absolute; inset: 0;
+}
+
+.twin-rings::before, .twin-rings::after {
+  content: ''; position: absolute; inset: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+}
+
+.twin-rings::before {
+  border-top-color: var(--cyan);
+  border-right-color: rgba(0, 229, 255, 0.4);
+  animation: spin 18s linear infinite;
+}
+
+.twin-rings::after {
+  inset: 18px;
+  border-bottom-color: var(--cyan);
+  border-color: rgba(0, 229, 255, 0.2);
+  border-bottom-color: var(--cyan);
+  animation: spin 26s linear infinite reverse;
+}
+
+.twin-core {
+  position: relative;
+  width: 65%; height: 65%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 35%, rgba(0, 229, 255, 0.35), transparent 55%),
+    radial-gradient(circle at 65% 65%, rgba(0, 100, 140, 0.4), transparent 60%),
+    radial-gradient(circle, #061a26 0%, #020810 100%);
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  box-shadow:
+    inset 0 0 40px rgba(0, 229, 255, 0.15),
+    0 0 30px rgba(0, 229, 255, 0.15);
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+
+.twin-core::before {
+  content: ''; position: absolute;
+  width: 200%; height: 200%;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 30%, rgba(0, 229, 255, 0.05) 30.5%, transparent 31%),
+    radial-gradient(circle at 50% 50%, transparent 50%, rgba(0, 229, 255, 0.05) 50.5%, transparent 51%);
+  animation: spin 20s linear infinite;
+}
+
+.twin-id {
+  position: relative; z-index: 2;
+  text-align: center;
+}
+
+.twin-id .initials {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+  font-size: 38px; font-weight: 100;
+  color: var(--ink);
+  letter-spacing: 0.05em;
+}
+
+.twin-id .role {
+  font-size: 9px; letter-spacing: 0.25em;
+  color: var(--cyan);
+  text-transform: uppercase;
+  margin-top: 6px;
+}
+
+.twin-ticks {
+  position: absolute; inset: -8px;
+  pointer-events: none;
+}
+
+.twin-ticks span {
+  position: absolute;
+  width: 1px; height: 4px;
+  background: var(--cyan-dim);
+  left: 50%; top: 0;
+  transform-origin: 0.5px 134px;
+}
+
+/* Vitals */
+.vitals {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 10px; margin-bottom: 22px;
+}
+
+.vital {
+  border: 1px solid var(--line);
+  background: rgba(0, 229, 255, 0.025);
+  border-radius: 6px;
+  padding: 11px 12px;
+}
+
+.vital .k {
+  font-size: 9px; letter-spacing: 0.15em;
+  color: var(--ink-3); text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.vital .v {
+  font-family: 'SF Mono', monospace;
+  font-size: 18px; font-weight: 400;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.vital .v .unit { font-size: 10px; color: var(--ink-3); margin-left: 3px; }
+
+/* Telemetry bars */
+.telemetry { margin-bottom: 22px; }
+
+.tele-row {
+  margin-bottom: 11px;
+}
+
+.tele-head {
+  display: flex; justify-content: space-between;
+  font-size: 10px; margin-bottom: 4px;
+}
+
+.tele-head .l {
+  color: var(--ink-2);
+  letter-spacing: 0.08em;
+}
+
+.tele-head .r {
+  font-family: 'SF Mono', monospace;
+  color: var(--cyan);
+}
+
+.tele-bar {
+  height: 4px;
+  background: var(--line-2);
+  border-radius: 2px;
+  overflow: hidden;
+  position: relative;
+}
+
+.tele-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--cyan-dim), var(--cyan));
+  border-radius: 2px;
+  width: 0;
+  transition: width 1.4s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 0 8px var(--cyan);
+}
+
+/* === CENTER (globe) === */
+.center {
+  grid-area: center;
+  position: relative;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+
+#globe {
+  width: 100%; height: 100%;
+  display: block;
+}
+
+/* Reticle corners */
+.reticle {
+  position: absolute; inset: 24px;
+  pointer-events: none;
+}
+
+.reticle::before, .reticle::after,
+.reticle .br, .reticle .bl {
+  position: absolute;
+  width: 28px; height: 28px;
+  border: 1px solid var(--cyan);
+}
+
+.reticle::before {
+  content: ''; top: 0; left: 0;
+  border-right: none; border-bottom: none;
+}
+
+.reticle::after {
+  content: ''; top: 0; right: 0;
+  border-left: none; border-bottom: none;
+}
+
+.reticle .bl {
+  content: ''; bottom: 0; left: 0;
+  border-right: none; border-top: none;
+}
+
+.reticle .br {
+  content: ''; bottom: 0; right: 0;
+  border-left: none; border-top: none;
+}
+
+/* Center labels */
+.center-label {
+  position: absolute;
+  font-size: 9px; letter-spacing: 0.2em;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.center-label.tl { top: 36px; left: 64px; }
+.center-label.tr { top: 36px; right: 64px; text-align: right; }
+.center-label.bl { bottom: 36px; left: 64px; }
+.center-label.br { bottom: 36px; right: 64px; text-align: right; }
+
+.center-label .ln { display: block; margin-bottom: 3px; }
+.center-label .ln.val { color: var(--cyan); }
+
+.globe-hint {
+  position: absolute;
+  bottom: 24px; left: 50%; transform: translateX(-50%);
+  font-size: 10px; letter-spacing: 0.2em;
+  color: var(--ink-3);
+  display: flex; align-items: center; gap: 8px;
+  pointer-events: none;
+}
+
+.globe-hint::before, .globe-hint::after {
+  content: ''; width: 30px; height: 1px;
+  background: var(--line);
+}
+
+/* Tooltip */
+.tooltip {
+  position: absolute;
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--cyan);
+  padding: 12px 14px;
+  font-size: 11px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+  border-radius: 4px;
+  min-width: 180px;
+  box-shadow: 0 0 20px rgba(0, 229, 255, 0.15);
+  z-index: 6;
+}
+
+.tooltip.show { opacity: 1; }
+
+.tooltip .head {
+  font-size: 9px; letter-spacing: 0.2em;
+  color: var(--cyan); margin-bottom: 6px;
+  text-transform: uppercase;
+}
+
+.tooltip .name {
+  color: var(--ink); font-weight: 500;
+  font-size: 13px; margin-bottom: 6px;
+}
+
+.tooltip .meta {
+  font-family: 'SF Mono', monospace;
+  color: var(--ink-2); font-size: 10px;
+  line-height: 1.6;
+}
+
+/* === RIGHT PANEL === */
+.right {
+  grid-area: right;
+  border-left: 1px solid var(--line);
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+  overflow-y: auto;
+  padding: 20px 18px;
+}
+
+/* Career nodes */
+.nodes {
+  display: flex; flex-direction: column;
+  gap: 8px; margin-bottom: 22px;
+}
+
+.node {
+  position: relative;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  background: rgba(0, 229, 255, 0.02);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.25s;
+}
+
+.node::before {
+  content: ''; position: absolute;
+  left: -1px; top: 50%; transform: translateY(-50%);
+  width: 3px; height: 0;
+  background: var(--cyan);
+  transition: height 0.25s;
+}
+
+.node:hover, .node.active {
+  border-color: var(--cyan);
+  background: rgba(0, 229, 255, 0.08);
+}
+
+.node:hover::before, .node.active::before { height: 60%; }
+
+.node-head {
+  display: flex; justify-content: space-between;
+  align-items: center; gap: 8px; margin-bottom: 4px;
+}
+
+.node-name {
+  font-size: 13px; font-weight: 500;
+  color: var(--ink);
+}
+
+.node-era {
+  font-family: 'SF Mono', monospace;
+  font-size: 9px;
+  color: var(--cyan);
+  letter-spacing: 0.1em;
+}
+
+.node-role {
+  font-size: 10px;
+  color: var(--ink-2);
+  margin-bottom: 6px;
+}
+
+.node-meta {
+  font-family: 'SF Mono', monospace;
+  font-size: 9px;
+  color: var(--ink-3);
+  display: flex; gap: 12px;
+}
+
+.node-meta span::before {
+  content: '◇'; margin-right: 4px;
+  color: var(--cyan-dim);
+}
+
+/* Skill hex */
+.skills {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.skill {
+  position: relative;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(0, 229, 255, 0.02);
+  cursor: default;
+}
+
+.skill .name {
+  font-size: 10px;
+  color: var(--ink-2);
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+}
+
+.skill .score {
+  display: flex; align-items: baseline; gap: 4px;
+}
+
+.skill .num {
+  font-family: 'SF Mono', monospace;
+  font-size: 22px; font-weight: 300;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.skill .pct {
+  font-size: 10px;
+  color: var(--ink-3);
+}
+
+.skill .bar {
+  margin-top: 6px;
+  height: 2px;
+  background: var(--line-2);
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.skill .fill {
+  height: 100%;
+  background: var(--cyan);
+  width: 0;
+  transition: width 1.4s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 0 6px var(--cyan);
+}
+
+/* === BOTTOM (timeline) === */
+.bottom {
+  grid-area: bottom;
+  border-top: 1px solid var(--line);
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+  padding: 14px 32px;
+  display: flex; align-items: center;
+  gap: 24px;
+}
+
+.timeline {
+  flex: 1;
+  position: relative;
+  height: 56px;
+}
+
+.timeline-track {
+  position: absolute;
+  top: 50%; left: 0; right: 0;
+  height: 1px;
+  background: var(--line);
+  transform: translateY(-50%);
+}
+
+.timeline-progress {
+  position: absolute;
+  top: 50%; left: 0;
+  height: 1px;
+  background: var(--cyan);
+  transform: translateY(-50%);
+  width: 0;
+  box-shadow: 0 0 8px var(--cyan);
+  animation: progress 4s ease forwards 1.2s;
+}
+
+@keyframes progress {
+  to { width: 100%; }
+}
+
+.timeline-marker {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  display: flex; flex-direction: column;
+  align-items: center;
+}
+
+.marker-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 1px solid var(--cyan);
+  position: relative;
+  transition: all 0.25s;
+}
+
+.marker-dot::after {
+  content: ''; position: absolute;
+  inset: 2px; border-radius: 50%;
+  background: var(--cyan); opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.timeline-marker:hover .marker-dot::after,
+.timeline-marker.active .marker-dot::after { opacity: 1; }
+
+.timeline-marker:hover .marker-dot,
+.timeline-marker.active .marker-dot {
+  box-shadow: 0 0 12px var(--cyan);
+}
+
+.marker-label {
+  position: absolute;
+  top: -28px;
+  font-family: 'SF Mono', monospace;
+  font-size: 9px;
+  color: var(--ink-3);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+
+.timeline-marker:hover .marker-label,
+.timeline-marker.active .marker-label {
+  color: var(--cyan);
+}
+
+.marker-org {
+  position: absolute;
+  top: 22px;
+  font-size: 10px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.command-hint {
+  font-family: 'SF Mono', monospace;
+  font-size: 9px;
+  color: var(--ink-3);
+  letter-spacing: 0.15em;
+  display: flex; align-items: center; gap: 10px;
+}
+
+.kbd {
+  display: inline-flex;
+  align-items: center; justify-content: center;
+  min-width: 18px; height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: rgba(0, 229, 255, 0.04);
+  color: var(--cyan);
+  font-size: 9px;
+}
+
+/* === MODAL === */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(3, 7, 12, 0.75);
+  backdrop-filter: blur(8px);
+  display: none;
+  align-items: center; justify-content: center;
+  z-index: 1000;
+}
+
+.modal-overlay.show { display: flex; animation: fadeIn 0.3s forwards; }
+
+.modal {
+  position: relative;
+  width: 560px; max-width: 90vw;
+  background: linear-gradient(180deg, rgba(8, 22, 34, 0.95), rgba(3, 10, 16, 0.95));
+  border: 1px solid var(--cyan);
+  padding: 32px;
+  box-shadow: 0 0 60px rgba(0, 229, 255, 0.15);
+  animation: modalIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.modal::before, .modal::after {
+  content: ''; position: absolute;
+  width: 18px; height: 18px;
+  border: 1px solid var(--cyan);
+}
+
+.modal::before {
+  top: -1px; left: -1px;
+  border-right: none; border-bottom: none;
+}
+
+.modal::after {
+  bottom: -1px; right: -1px;
+  border-left: none; border-top: none;
+}
+
+@keyframes modalIn {
+  from { opacity: 0; transform: translateY(20px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.modal-tag {
+  font-family: 'SF Mono', monospace;
+  font-size: 10px; color: var(--cyan);
+  letter-spacing: 0.25em;
+  margin-bottom: 14px;
+}
+
+.modal-title {
+  font-size: 24px; font-weight: 200;
+  letter-spacing: -0.01em;
+  margin-bottom: 6px;
+  color: var(--ink);
+}
+
+.modal-sub {
+  font-size: 13px;
+  color: var(--ink-2);
+  margin-bottom: 22px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.modal-body {
+  font-size: 14px;
+  color: var(--ink-2);
+  line-height: 1.7;
+  margin-bottom: 22px;
+}
+
+.modal-stats {
+  display: grid; grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+}
+
+.modal-stat {
+  border: 1px solid var(--line);
+  padding: 12px;
+  background: rgba(0, 229, 255, 0.04);
+}
+
+.modal-stat .k {
+  font-family: 'SF Mono', monospace;
+  font-size: 9px;
+  color: var(--ink-3); letter-spacing: 0.15em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.modal-stat .v {
+  font-family: 'SF Mono', monospace;
+  font-size: 16px;
+  color: var(--cyan);
+}
+
+.modal-close {
+  position: absolute;
+  top: 14px; right: 14px;
+  background: transparent;
+  border: 1px solid var(--line);
+  width: 28px; height: 28px;
+  color: var(--ink-2);
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.2s;
+}
+
+.modal-close:hover {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+/* Command palette */
+.cmdk {
+  position: fixed; inset: 0;
+  z-index: 1100;
+  background: rgba(3, 7, 12, 0.6);
+  backdrop-filter: blur(10px);
+  display: none;
+  padding-top: 14vh;
+  justify-content: center;
+}
+
+.cmdk.show { display: flex; }
+
+.cmdk-box {
+  width: 540px; max-width: 90vw;
+  background: var(--bg-2);
+  border: 1px solid var(--cyan);
+  height: fit-content;
+  box-shadow: 0 0 50px rgba(0, 229, 255, 0.2);
+}
+
+.cmdk-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 18px 22px;
+  font-family: 'SF Mono', monospace;
+  color: var(--ink);
+  font-size: 14px;
+  outline: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.cmdk-input::placeholder { color: var(--ink-3); }
+
+.cmdk-list { padding: 8px 0; max-height: 360px; overflow-y: auto; }
+
+.cmdk-item {
+  padding: 10px 22px;
+  font-size: 12px;
+  color: var(--ink-2);
+  display: flex; align-items: center; gap: 12px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+}
+
+.cmdk-item:hover, .cmdk-item.sel {
+  background: rgba(0, 229, 255, 0.06);
+  color: var(--ink);
+  border-left-color: var(--cyan);
+}
+
+.cmdk-item .tag {
+  font-family: 'SF Mono', monospace;
+  font-size: 9px;
+  color: var(--cyan);
+  letter-spacing: 0.15em;
+  margin-left: auto;
+}
+
+/* Scrollbars */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--cyan-dim); }
+
+/* Responsive */
+@media (max-width: 1100px) {
+  .hud { grid-template-columns: 260px 1fr 280px; }
+}
+
+@media (max-width: 900px) {
+  .hud {
+    grid-template-columns: 1fr;
+    grid-template-rows: 56px 280px 1fr auto 80px;
+    grid-template-areas: "top" "center" "left" "right" "bottom";
+  }
+  .left, .right { border: none; border-top: 1px solid var(--line); }
+}
+</style>
+</head>
+<body>
+
+<!-- Boot sequence -->
+<div class="boot" id="boot">
+  <div class="boot-ring"><div class="boot-core"></div></div>
+  <div class="boot-title mono">PERSONAL OPERATING SYSTEM</div>
+  <div class="boot-name">V.S. — DIGITAL TWIN</div>
+  <div class="boot-lines mono" id="bootLines"></div>
+</div>
+
+<!-- Ambient -->
+<div class="ambient"></div>
+<div class="grid-floor"></div>
+<div class="scan-sweep"></div>
+<div class="scanlines"></div>
+
+<!-- HUD -->
+<div class="hud" id="hud">
+
+  <!-- TOP BAR -->
+  <header class="top">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div>
+        <span class="brand-name mono">VINAY.SHETTY</span>
+        <span class="brand-os mono"> / OS v1.0</span>
+      </div>
+    </div>
+    <div class="top-sep"></div>
+    <div class="top-stat mono">
+      <span class="k">UPTIME</span>
+      <span class="v cyan" id="uptime">15y 187d</span>
+    </div>
+    <div class="top-sep"></div>
+    <div class="top-stat mono">
+      <span class="k">LOCATION</span>
+      <span class="v">12.97°N · 77.59°E</span>
+    </div>
+    <div class="top-sep"></div>
+    <div class="top-stat mono">
+      <span class="k">UTC</span>
+      <span class="v" id="clock">--:--:--</span>
+    </div>
+    <div class="top-spacer"></div>
+    <div class="status-pill mono">
+      <span class="status-dot"></span>
+      <span>ALL SYSTEMS NOMINAL</span>
+    </div>
+    <div class="status-pill mono">
+      <span class="status-dot"></span>
+      <span id="signal">SIGNAL · 98%</span>
+    </div>
+  </header>
+
+  <!-- LEFT PANEL -->
+  <aside class="left">
+    <div class="panel-title mono">SUBJECT // PROFILE</div>
+
+    <div class="twin">
+      <div class="twin-rings"></div>
+      <div class="twin-ticks" id="twinTicks"></div>
+      <div class="twin-core">
+        <div class="twin-id">
+          <div class="initials">V S</div>
+          <div class="role mono">CS · LEADER</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-title mono">VITALS</div>
+    <div class="vitals">
+      <div class="vital">
+        <div class="k mono">YEARS</div>
+        <div class="v"><span id="vYears">15</span><span class="unit">+</span></div>
+      </div>
+      <div class="vital">
+        <div class="k mono">ARR</div>
+        <div class="v">$<span id="vArr">50</span><span class="unit">M+</span></div>
+      </div>
+      <div class="vital">
+        <div class="k mono">NRR</div>
+        <div class="v"><span id="vNrr">102</span><span class="unit">%</span></div>
+      </div>
+      <div class="vital">
+        <div class="k mono">TEAM</div>
+        <div class="v"><span id="vTeam">75</span><span class="unit">+</span></div>
+      </div>
+    </div>
+
+    <div class="panel-title mono">TELEMETRY</div>
+    <div class="telemetry">
+      <div class="tele-row">
+        <div class="tele-head mono">
+          <span class="l">CUSTOMER HEALTH</span>
+          <span class="r">94%</span>
+        </div>
+        <div class="tele-bar"><div class="tele-fill" data-pct="94"></div></div>
+      </div>
+      <div class="tele-row">
+        <div class="tele-head mono">
+          <span class="l">RENEWAL CONFIDENCE</span>
+          <span class="r">88%</span>
+        </div>
+        <div class="tele-bar"><div class="tele-fill" data-pct="88"></div></div>
+      </div>
+      <div class="tele-row">
+        <div class="tele-head mono">
+          <span class="l">EXPANSION SIGNAL</span>
+          <span class="r">76%</span>
+        </div>
+        <div class="tele-bar"><div class="tele-fill" data-pct="76"></div></div>
+      </div>
+      <div class="tele-row">
+        <div class="tele-head mono">
+          <span class="l">RISK INDEX</span>
+          <span class="r">12%</span>
+        </div>
+        <div class="tele-bar"><div class="tele-fill" data-pct="12"></div></div>
+      </div>
+    </div>
+
+    <div class="panel-title mono">CONTACT // CHANNEL</div>
+    <div class="vitals">
+      <div class="vital" style="grid-column: span 2;">
+        <div class="k mono">PRIMARY</div>
+        <div class="v" style="font-size: 12px;">vinayshetty88@gmail.com</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- CENTER (globe) -->
+  <main class="center">
+    <canvas id="globe"></canvas>
+    <div class="reticle"><div class="bl"></div><div class="br"></div></div>
+
+    <div class="center-label tl mono">
+      <span class="ln">GLOBAL // FOOTPRINT</span>
+      <span class="ln val" id="markerCount">[ 9 NODES ]</span>
+    </div>
+    <div class="center-label tr mono">
+      <span class="ln">PROJECTION</span>
+      <span class="ln val">EQUIRECT / WGS84</span>
+    </div>
+    <div class="center-label bl mono">
+      <span class="ln">ACTIVE ARCS</span>
+      <span class="ln val" id="arcCount">[ 8 / 8 ]</span>
+    </div>
+    <div class="center-label br mono">
+      <span class="ln">ROTATION</span>
+      <span class="ln val" id="rotInfo">AUTO · ω 0.4</span>
+    </div>
+
+    <div class="globe-hint mono">DRAG TO ROTATE · CLICK NODES</div>
+
+    <div class="tooltip" id="tooltip">
+      <div class="head mono">NODE</div>
+      <div class="name" id="ttName">—</div>
+      <div class="meta mono" id="ttMeta">—</div>
+    </div>
+  </main>
+
+  <!-- RIGHT PANEL -->
+  <aside class="right">
+    <div class="panel-title mono">CAREER // OS</div>
+    <div class="nodes" id="nodes"></div>
+
+    <div class="panel-title mono">SKILL // INDEX</div>
+    <div class="skills" id="skills"></div>
+  </aside>
+
+  <!-- BOTTOM -->
+  <footer class="bottom">
+    <div class="timeline">
+      <div class="timeline-track"></div>
+      <div class="timeline-progress"></div>
+      <div id="timelineMarkers"></div>
+    </div>
+    <div class="command-hint mono">
+      <span>COMMAND</span>
+      <span class="kbd">⌘</span>
+      <span class="kbd">K</span>
+    </div>
+  </footer>
+
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal" onclick="if(event.target===this) closeModal()">
+  <div class="modal" id="modalBox">
+    <button class="modal-close mono" onclick="closeModal()">×</button>
+    <div class="modal-tag mono" id="mTag">— // —</div>
+    <div class="modal-title" id="mTitle">—</div>
+    <div class="modal-sub" id="mSub">—</div>
+    <div class="modal-body" id="mBody">—</div>
+    <div class="modal-stats" id="mStats"></div>
+  </div>
+</div>
+
+<!-- Command palette -->
+<div class="cmdk" id="cmdk" onclick="if(event.target===this) closeCmdk()">
+  <div class="cmdk-box">
+    <input class="cmdk-input mono" id="cmdkInput" placeholder="› query digital twin..." />
+    <div class="cmdk-list" id="cmdkList"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+// =========================================================================
+// DATA
+// =========================================================================
+const NODES = [
+  { id: 'blr', name: 'Bangalore',     lat: 12.97, lng: 77.59,  org: 'Base',           tag: 'HQ',     note: 'Operations base · Always-on' },
+  { id: 'lon', name: 'London',        lat: 51.51, lng: -0.13,  org: 'Shell / Barclays', tag: 'EMEA',   note: 'Enterprise DAP rollout · 18mo' },
+  { id: 'rot', name: 'Rotterdam',     lat: 51.92, lng: 4.48,   org: 'Unilever',       tag: 'EMEA',   note: 'APAC RPA program lift-out' },
+  { id: 'cph', name: 'Copenhagen',    lat: 55.68, lng: 12.57,  org: 'ZeroNorth',      tag: 'CURRENT', note: 'Transformation Head · 75 ppl' },
+  { id: 'ind', name: 'Indianapolis',  lat: 39.77, lng: -86.16, org: 'Eli Lilly',      tag: 'AMER',   note: 'L&D + IT alignment, Pharma' },
+  { id: 'dsm', name: 'Des Moines',    lat: 41.59, lng: -93.62, org: 'Principal Fin.', tag: 'AMER',   note: 'GCC-led automation program' },
+  { id: 'mum', name: 'Mumbai',        lat: 19.07, lng: 72.87,  org: 'ICICI / RBL',    tag: 'APAC',   note: 'BFSI portfolio · 5K-seat CC' },
+  { id: 'sin', name: 'Singapore',     lat: 1.35,  lng: 103.82, org: 'UOB',            tag: 'APAC',   note: 'Greenfield CoE build' },
+  { id: 'bkk', name: 'Bangkok',       lat: 13.75, lng: 100.50, org: 'Siam Commercial', tag: 'APAC',   note: '20-bot governance wall break' },
+];
+
+const ARCS = [
+  ['blr','lon'], ['blr','rot'], ['blr','cph'],
+  ['blr','ind'], ['blr','dsm'], ['blr','mum'],
+  ['blr','sin'], ['blr','bkk']
+];
+
+const CAREER = [
+  {
+    id: 'zn', name: 'ZeroNorth', era: '2025 → NOW', role: 'Transformation Head, Onboarding',
+    note: 'Redesigning a 75-person delivery org for AI-first workflows.',
+    facts: [['SCOPE', '75 ppl'], ['PROD ↑', '35%'], ['MANUAL ↓', '40%']],
+    body: 'Leading transformation of how a global delivery team works. Not bolting copilots onto old workflows — questioning whether those workflows should exist at all. The 40% manual-work reduction came from elimination first, AI second.'
+  },
+  {
+    id: 'up', name: 'UiPath', era: '2023 → 25', role: 'Senior CSM · AMER GCC',
+    note: 'F500 GCC portfolio — ICICI, RBL, Principal, Ecolab.',
+    facts: [['ARR', '$50M+'], ['NRR', '>100%'], ['AT-RISK ↓', '30%']],
+    body: 'Portfolio of Fortune 500 GCCs based in India. Platform transitioning RPA → agentic. Deployed communication mining at a 5,000-seat contact center — three sentiment-driven use cases surfaced bottom-up from customer interactions, all reached production.'
+  },
+  {
+    id: 'wf', name: 'Whatfix', era: '2021 → 23', role: 'Principal → Director, CS EMEA',
+    note: 'First EMEA CS leader. Greenfield region during hypergrowth.',
+    facts: [['TEAM', '15+'], ['ACCOUNTS', 'Shell, Lilly, Barclays'], ['NRR', '>100%']],
+    body: 'Hired 12-15 Digital Adoption Consultants + 3-4 CSMs in 18 months. Designed the hiring rubric from scratch — the role didn\'t exist yet, so interview signals had to be derived from observing top performers. Built three segmentation playbooks; adopted globally.'
+  },
+  {
+    id: 'bp', name: 'Blue Prism', era: '2018 → 21', role: 'Senior Consultant · PS APAC',
+    note: 'Greenfield APAC PS. Unilever, UOB, Siam Commercial.',
+    facts: [['GROWTH', '140%'], ['PROGRAMS', '20+'], ['PARTNERS', 'Deloitte, Accenture']],
+    body: 'RPA was still a new word. APAC had no PS presence. Built the operating model masterclass that became default onboarding — covered governance, CoE design, pipeline prioritization, and the parts vendor docs skip: change resistance, post-hype program survival.'
+  },
+  {
+    id: 'do', name: 'DreamOrbit', era: '2014 → 17', role: 'Technical Product Manager',
+    note: 'Led 20+ engineers building logistics SaaS.',
+    facts: [['TEAM', '20+'], ['SHIPPED', '5 products'], ['DOMAIN', 'Logistics']],
+    body: 'Shift from writing code to shaping what gets built. The job was translation — customer asks → real needs → engineering work → business pitch. Every step loses fidelity. Minimizing that loss became the craft.'
+  },
+  {
+    id: 'eng', name: 'Engineering Years', era: '2010 → 14', role: 'ITC Infotech · Allscripts',
+    note: 'Foundations. Java, .NET, HL7. FMCG → Healthcare IT.',
+    facts: [['STACK', 'Java/.NET'], ['DOMAIN', 'Healthcare'], ['LEARNED', 'Edge cases'] ],
+    body: 'ITC: multi-BU FMCG + hospitality apps — early appreciation for why one-size-fits-all architectures break down. Allscripts: a bug isn\'t bad UX, it\'s a patient record that doesn\'t sync. Enterprise software is 20% code, 80% change management.'
+  }
+];
+
+const SKILLS = [
+  { name: 'Enterprise CS',    pct: 85, label: 'TOP 15%' },
+  { name: '0→1 Building',     pct: 90, label: 'TOP 10%' },
+  { name: 'CXO Advisory',     pct: 88, label: 'TOP 12%' },
+  { name: 'Agentic AI',       pct: 82, label: 'TOP 18%' },
+  { name: 'Team Building',    pct: 82, label: 'TOP 18%' },
+  { name: 'Ops & Tooling',    pct: 80, label: 'TOP 20%' },
+];
+
+// =========================================================================
+// BOOT SEQUENCE
+// =========================================================================
+const BOOT_LINES = [
+  ['INITIALIZING CORE ........................', 'OK'],
+  ['LOADING IDENTITY MATRIX ..................', 'OK'],
+  ['MOUNTING /career /skills /globe ..........', 'OK'],
+  ['HANDSHAKE: GAINSIGHT, SALESFORCE, JIRA ...', 'OK'],
+  ['SYNC: 9 NODES // 8 ARCS // 6 ERAS ........', 'OK'],
+  ['ENGAGING TELEMETRY HUD ...................', 'LIVE'],
+];
+
+function runBoot() {
+  const cont = document.getElementById('bootLines');
+  BOOT_LINES.forEach((line, i) => {
+    const el = document.createElement('div');
+    el.className = 'boot-line';
+    el.innerHTML = `<span>${line[0]}</span><span class="ok">${line[1]}</span>`;
+    cont.appendChild(el);
+    setTimeout(() => el.classList.add('show'), 180 + i * 220);
+  });
+  setTimeout(() => {
+    document.getElementById('boot').classList.add('done');
+    document.getElementById('hud').classList.add('live');
+    initFills();
+  }, 180 + BOOT_LINES.length * 220 + 600);
+}
+
+function initFills() {
+  document.querySelectorAll('.tele-fill, .skill .fill').forEach(el => {
+    el.style.width = el.dataset.pct + '%';
+  });
+}
+
+// =========================================================================
+// HUD: clock, ticks, dynamic uptime
+// =========================================================================
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function tickClock() {
+  const d = new Date();
+  document.getElementById('clock').textContent =
+    `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+}
+
+function tickSignal() {
+  const v = 94 + Math.floor(Math.random() * 6);
+  document.getElementById('signal').textContent = `SIGNAL · ${v}%`;
+}
+
+function tickUptime() {
+  // From 2010-06-01 (approx start)
+  const start = new Date('2010-06-01T00:00:00Z');
+  const now = new Date();
+  const days = Math.floor((now - start) / 86400000);
+  const y = Math.floor(days / 365);
+  const d = days % 365;
+  document.getElementById('uptime').textContent = `${y}y ${d}d`;
+}
+
+function renderTwinTicks() {
+  const c = document.getElementById('twinTicks');
+  for (let i = 0; i < 72; i++) {
+    const s = document.createElement('span');
+    s.style.transform = `rotate(${i * 5}deg)`;
+    if (i % 9 === 0) s.style.background = 'var(--cyan)';
+    c.appendChild(s);
+  }
+}
+
+// =========================================================================
+// CAREER NODES + SKILLS
+// =========================================================================
+function renderCareer() {
+  const c = document.getElementById('nodes');
+  c.innerHTML = CAREER.map((r, i) => `
+    <div class="node" data-i="${i}">
+      <div class="node-head">
+        <span class="node-name">${r.name}</span>
+        <span class="node-era mono">${r.era}</span>
+      </div>
+      <div class="node-role">${r.role}</div>
+      <div class="node-meta mono">
+        ${r.facts.slice(0, 2).map(f => `<span>${f[0]} ${f[1]}</span>`).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  c.querySelectorAll('.node').forEach(el => {
+    el.addEventListener('click', () => openModal(parseInt(el.dataset.i)));
+  });
+}
+
+function renderSkills() {
+  const c = document.getElementById('skills');
+  c.innerHTML = SKILLS.map(s => `
+    <div class="skill">
+      <div class="name mono">${s.name}</div>
+      <div class="score">
+        <span class="num">${s.pct}</span>
+        <span class="pct mono">/ 100 · ${s.label}</span>
+      </div>
+      <div class="bar"><div class="fill" data-pct="${s.pct}"></div></div>
+    </div>
+  `).join('');
+}
+
+// =========================================================================
+// TIMELINE
+// =========================================================================
+const ERAS = [
+  { year: '2010', label: 'ENG',  org: 'ITC',         pct: 0 },
+  { year: '2014', label: 'PM',   org: 'DreamOrbit',  pct: 22 },
+  { year: '2018', label: 'PS',   org: 'Blue Prism',  pct: 48 },
+  { year: '2021', label: 'CS',   org: 'Whatfix',     pct: 70 },
+  { year: '2023', label: 'CSM',  org: 'UiPath',      pct: 86 },
+  { year: '2025', label: 'HEAD', org: 'ZeroNorth',   pct: 100 },
+];
+
+function renderTimeline() {
+  const c = document.getElementById('timelineMarkers');
+  c.innerHTML = ERAS.map((e, i) => `
+    <div class="timeline-marker ${i === ERAS.length - 1 ? 'active' : ''}" data-i="${i}" style="left: ${e.pct}%;">
+      <span class="marker-label mono">${e.year} · ${e.label}</span>
+      <span class="marker-dot"></span>
+      <span class="marker-org">${e.org}</span>
+    </div>
+  `).join('');
+
+  c.querySelectorAll('.timeline-marker').forEach(el => {
+    el.addEventListener('click', () => {
+      c.querySelectorAll('.timeline-marker').forEach(x => x.classList.remove('active'));
+      el.classList.add('active');
+      const i = parseInt(el.dataset.i);
+      const mapping = [5, 4, 3, 2, 1, 0]; // chronological → CAREER reverse
+      openModal(mapping[i]);
+    });
+  });
+}
+
+// =========================================================================
+// MODAL
+// =========================================================================
+function openModal(idx) {
+  const r = CAREER[idx];
+  document.getElementById('mTag').textContent = `// ${r.era}`;
+  document.getElementById('mTitle').textContent = r.name;
+  document.getElementById('mSub').textContent = `${r.role} — ${r.note}`;
+  document.getElementById('mBody').textContent = r.body;
+  document.getElementById('mStats').innerHTML = r.facts.map(f =>
+    `<div class="modal-stat"><div class="k">${f[0]}</div><div class="v">${f[1]}</div></div>`
+  ).join('');
+  document.getElementById('modal').classList.add('show');
+
+  // highlight node
+  document.querySelectorAll('.node').forEach(n => n.classList.remove('active'));
+  document.querySelector(`.node[data-i="${idx}"]`)?.classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('show');
+}
+
+// =========================================================================
+// COMMAND PALETTE
+// =========================================================================
+const CMDS = [
+  ...CAREER.map((r, i) => ({ label: `Open ${r.name} · ${r.era}`, tag: 'CAREER', fn: () => openModal(i) })),
+  { label: 'Reset globe view', tag: 'GLOBE', fn: () => resetCamera() },
+  { label: 'Toggle auto-rotate', tag: 'GLOBE', fn: () => { autoRotate = !autoRotate; flashRotInfo(); } },
+  { label: 'Focus on Bangalore HQ', tag: 'GLOBE', fn: () => focusNode('blr') },
+  { label: 'Focus on Copenhagen (Current)', tag: 'GLOBE', fn: () => focusNode('cph') },
+  { label: 'Compose email', tag: 'CONTACT', fn: () => window.location = 'mailto:vinayshetty88@gmail.com' },
+];
+
+function openCmdk() {
+  document.getElementById('cmdk').classList.add('show');
+  document.getElementById('cmdkInput').value = '';
+  renderCmdk('');
+  setTimeout(() => document.getElementById('cmdkInput').focus(), 50);
+}
+
+function closeCmdk() {
+  document.getElementById('cmdk').classList.remove('show');
+}
+
+function renderCmdk(q) {
+  const list = document.getElementById('cmdkList');
+  const filtered = CMDS.filter(c => c.label.toLowerCase().includes(q.toLowerCase()));
+  list.innerHTML = filtered.map((c, i) => `
+    <div class="cmdk-item ${i === 0 ? 'sel' : ''}" data-i="${CMDS.indexOf(c)}">
+      <span>› ${c.label}</span>
+      <span class="tag mono">${c.tag}</span>
+    </div>
+  `).join('') || '<div class="cmdk-item">No matches</div>';
+
+  list.querySelectorAll('.cmdk-item').forEach(el => {
+    el.addEventListener('click', () => {
+      const cmd = CMDS[parseInt(el.dataset.i)];
+      closeCmdk();
+      cmd.fn();
+    });
+  });
+}
+
+document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+    e.preventDefault();
+    openCmdk();
+  } else if (e.key === 'Escape') {
+    closeCmdk(); closeModal();
+  } else if (e.key === '/' && !['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) {
+    e.preventDefault();
+    openCmdk();
+  }
+});
+
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'cmdkInput') renderCmdk(e.target.value);
+});
+
+// =========================================================================
+// 3D GLOBE (Three.js)
+// =========================================================================
+let scene, camera, renderer, globeGroup, markers = [], arcs = [];
+let isDragging = false, prevMouse = {x:0,y:0}, autoRotate = true;
+let rotSpeed = 0.0008;
+let raycaster, pointer;
+
+function latLngToVec3(lat, lng, r) {
+  const phi = (90 - lat) * Math.PI / 180;
+  const theta = (lng + 180) * Math.PI / 180;
+  return new THREE.Vector3(
+    -r * Math.sin(phi) * Math.cos(theta),
+     r * Math.cos(phi),
+     r * Math.sin(phi) * Math.sin(theta)
+  );
+}
+
+function initGlobe() {
+  const canvas = document.getElementById('globe');
+  const w = canvas.parentElement.clientWidth;
+  const h = canvas.parentElement.clientHeight;
+
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(45, w/h, 0.1, 1000);
+  camera.position.z = 8;
+
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+  globeGroup = new THREE.Group();
+  scene.add(globeGroup);
+
+  const R = 2.4;
+
+  // 1. Inner solid sphere (very dark)
+  const innerGeo = new THREE.SphereGeometry(R * 0.99, 64, 48);
+  const innerMat = new THREE.MeshBasicMaterial({
+    color: 0x020a14, transparent: true, opacity: 0.85
+  });
+  globeGroup.add(new THREE.Mesh(innerGeo, innerMat));
+
+  // 2. Wireframe lat/lng
+  const wireGeo = new THREE.SphereGeometry(R, 36, 24);
+  const wireMat = new THREE.LineBasicMaterial({
+    color: 0x00e5ff, transparent: true, opacity: 0.13
+  });
+  const wire = new THREE.LineSegments(new THREE.WireframeGeometry(wireGeo), wireMat);
+  globeGroup.add(wire);
+
+  // 3. Dotted sphere — points across the surface
+  const dotGeo = new THREE.BufferGeometry();
+  const pts = [];
+  const dotCount = 1800;
+  for (let i = 0; i < dotCount; i++) {
+    // Fibonacci sphere
+    const phi = Math.acos(1 - 2 * (i + 0.5) / dotCount);
+    const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+    const x = Math.cos(theta) * Math.sin(phi) * R * 1.001;
+    const y = Math.sin(theta) * Math.sin(phi) * R * 1.001;
+    const z = Math.cos(phi) * R * 1.001;
+    pts.push(x, y, z);
+  }
+  dotGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const dotMat = new THREE.PointsMaterial({
+    color: 0x00e5ff, size: 0.012, transparent: true, opacity: 0.55,
+    sizeAttenuation: true
+  });
+  globeGroup.add(new THREE.Points(dotGeo, dotMat));
+
+  // 4. Atmosphere halo (sprite-style outer glow)
+  const atmGeo = new THREE.SphereGeometry(R * 1.08, 48, 32);
+  const atmMat = new THREE.ShaderMaterial({
+    transparent: true,
+    side: THREE.BackSide,
+    uniforms: { c: { value: 0.4 }, p: { value: 4.5 } },
+    vertexShader: `
+      varying vec3 vN;
+      void main() {
+        vN = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vN;
+      uniform float c, p;
+      void main() {
+        float i = pow(c - dot(vN, vec3(0,0,1)), p);
+        gl_FragColor = vec4(0.0, 0.9, 1.0, 1.0) * i;
+      }
+    `
+  });
+  globeGroup.add(new THREE.Mesh(atmGeo, atmMat));
+
+  // 5. Orbit rings (3 of them at different tilts)
+  for (let i = 0; i < 3; i++) {
+    const ringGeo = new THREE.RingGeometry(R * (1.18 + i * 0.04), R * (1.185 + i * 0.04), 96);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x00e5ff, transparent: true, opacity: 0.18 - i * 0.04,
+      side: THREE.DoubleSide
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = Math.PI / 2 + (i - 1) * 0.4;
+    ring.rotation.y = i * 0.5;
+    ring.userData.spin = (i + 1) * 0.0006;
+    scene.add(ring);
+  }
+
+  // 6. Markers
+  NODES.forEach(n => {
+    const pos = latLngToVec3(n.lat, n.lng, R * 1.01);
+
+    // pillar
+    const pillarGeo = new THREE.CylinderGeometry(0.005, 0.005, 0.18, 8);
+    const pillarMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.8 });
+    const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+    const dir = pos.clone().normalize();
+    pillar.position.copy(pos.clone().add(dir.clone().multiplyScalar(0.09)));
+    pillar.lookAt(0,0,0);
+    pillar.rotateX(Math.PI / 2);
+    globeGroup.add(pillar);
+
+    // halo dot
+    const dotGeo = new THREE.SphereGeometry(0.04, 16, 16);
+    const dotMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+    const dot = new THREE.Mesh(dotGeo, dotMat);
+    dot.position.copy(pos.clone().add(dir.clone().multiplyScalar(0.18)));
+    dot.userData = { node: n, baseScale: 1 };
+    globeGroup.add(dot);
+
+    // pulse ring (sprite-like)
+    const pulseGeo = new THREE.RingGeometry(0.05, 0.06, 32);
+    const pulseMat = new THREE.MeshBasicMaterial({
+      color: 0x00e5ff, transparent: true, opacity: 0.7, side: THREE.DoubleSide
+    });
+    const pulse = new THREE.Mesh(pulseGeo, pulseMat);
+    pulse.position.copy(dot.position);
+    pulse.lookAt(0,0,0);
+    pulse.userData = { phase: Math.random() * Math.PI * 2 };
+    globeGroup.add(pulse);
+
+    markers.push({ dot, pulse, node: n, pos: dot.position });
+  });
+
+  // 7. Arcs between Bangalore and others
+  ARCS.forEach(([a, b]) => {
+    const na = NODES.find(n => n.id === a);
+    const nb = NODES.find(n => n.id === b);
+    if (!na || !nb) return;
+
+    const va = latLngToVec3(na.lat, na.lng, R * 1.01);
+    const vb = latLngToVec3(nb.lat, nb.lng, R * 1.01);
+
+    // midpoint, lifted outward
+    const mid = va.clone().add(vb).multiplyScalar(0.5);
+    const dist = va.distanceTo(vb);
+    const lift = 1 + (dist / (R * 2)) * 0.6;
+    mid.setLength(R * lift);
+
+    const curve = new THREE.QuadraticBezierCurve3(va, mid, vb);
+    const arcGeo = new THREE.TubeGeometry(curve, 48, 0.008, 8, false);
+    const arcMat = new THREE.MeshBasicMaterial({
+      color: 0x00e5ff, transparent: true, opacity: 0.45
+    });
+    const arc = new THREE.Mesh(arcGeo, arcMat);
+    globeGroup.add(arc);
+    arcs.push({ mesh: arc, curve });
+
+    // traveling pulse on arc
+    const pulseGeo = new THREE.SphereGeometry(0.025, 12, 12);
+    const pulseMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const pulse = new THREE.Mesh(pulseGeo, pulseMat);
+    pulse.userData = { curve, t: Math.random(), speed: 0.0035 + Math.random() * 0.002 };
+    globeGroup.add(pulse);
+    arcs.push({ pulse });
+  });
+
+  // Stars far back
+  const starGeo = new THREE.BufferGeometry();
+  const starPts = [];
+  for (let i = 0; i < 800; i++) {
+    const r = 50;
+    starPts.push(
+      (Math.random() - 0.5) * r * 2,
+      (Math.random() - 0.5) * r * 2,
+      (Math.random() - 0.5) * r * 2
+    );
+  }
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPts, 3));
+  const starMat = new THREE.PointsMaterial({ color: 0xaad6e6, size: 0.04, transparent: true, opacity: 0.6 });
+  scene.add(new THREE.Points(starGeo, starMat));
+
+  // Lights (not needed for basic mat but used for atmosphere look)
+  scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+
+  raycaster = new THREE.Raycaster();
+  pointer = new THREE.Vector2();
+
+  bindGlobeEvents(canvas);
+  animate();
+}
+
+function bindGlobeEvents(canvas) {
+  canvas.addEventListener('mousedown', (e) => {
+    isDragging = true;
+    prevMouse = { x: e.clientX, y: e.clientY };
+    autoRotate = false;
+    flashRotInfo();
+  });
+  canvas.addEventListener('mouseup', () => isDragging = false);
+  canvas.addEventListener('mouseleave', () => { isDragging = false; hideTooltip(); });
+
+  canvas.addEventListener('mousemove', (e) => {
+    if (isDragging) {
+      const dx = e.clientX - prevMouse.x;
+      const dy = e.clientY - prevMouse.y;
+      globeGroup.rotation.y += dx * 0.005;
+      globeGroup.rotation.x += dy * 0.005;
+      globeGroup.rotation.x = Math.max(-1.2, Math.min(1.2, globeGroup.rotation.x));
+      prevMouse = { x: e.clientX, y: e.clientY };
+    } else {
+      // raycast for hover
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(markers.map(m => m.dot));
+      if (hits.length > 0) {
+        const node = hits[0].object.userData.node;
+        showTooltip(e.clientX, e.clientY, node);
+        canvas.style.cursor = 'pointer';
+      } else {
+        hideTooltip();
+        canvas.style.cursor = isDragging ? 'grabbing' : 'grab';
+      }
+    }
+  });
+
+  canvas.addEventListener('click', (e) => {
+    if (isDragging) return;
+    const rect = canvas.getBoundingClientRect();
+    pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(markers.map(m => m.dot));
+    if (hits.length > 0) {
+      const node = hits[0].object.userData.node;
+      // Map node to relevant career entry
+      const map = { 'cph': 0, 'mum': 1, 'ind': 1, 'dsm': 1, 'lon': 2, 'rot': 3, 'sin': 3, 'bkk': 3, 'blr': 5 };
+      const idx = map[node.id] !== undefined ? map[node.id] : 0;
+      openModal(idx);
+    }
+  });
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    camera.position.z = Math.max(5, Math.min(14, camera.position.z + e.deltaY * 0.005));
+  }, { passive: false });
+
+  window.addEventListener('resize', () => {
+    const w = canvas.parentElement.clientWidth;
+    const h = canvas.parentElement.clientHeight;
+    camera.aspect = w/h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  });
+}
+
+function showTooltip(x, y, node) {
+  const t = document.getElementById('tooltip');
+  document.getElementById('ttName').textContent = `${node.name} · ${node.org}`;
+  document.getElementById('ttMeta').innerHTML =
+    `<span style="color:var(--cyan)">[${node.tag}]</span> ${node.lat.toFixed(2)}°, ${node.lng.toFixed(2)}°<br>${node.note}`;
+  t.style.left = (x + 16) + 'px';
+  t.style.top = (y + 16) + 'px';
+  t.classList.add('show');
+}
+
+function hideTooltip() {
+  document.getElementById('tooltip').classList.remove('show');
+}
+
+function focusNode(id) {
+  const n = NODES.find(x => x.id === id);
+  if (!n) return;
+  autoRotate = false;
+  const targetY = -((n.lng + 180) * Math.PI / 180) - Math.PI / 2;
+  const targetX = (n.lat * Math.PI / 180);
+  animateRotation(targetX, targetY);
+}
+
+function animateRotation(tx, ty) {
+  const start = { x: globeGroup.rotation.x, y: globeGroup.rotation.y };
+  const t0 = performance.now();
+  const dur = 900;
+  function step() {
+    const t = Math.min(1, (performance.now() - t0) / dur);
+    const e = 1 - Math.pow(1 - t, 3);
+    globeGroup.rotation.x = start.x + (tx - start.x) * e;
+    globeGroup.rotation.y = start.y + (ty - start.y) * e;
+    if (t < 1) requestAnimationFrame(step);
+  }
+  step();
+}
+
+function resetCamera() {
+  autoRotate = true;
+  animateRotation(0, 0);
+  camera.position.z = 8;
+  flashRotInfo();
+}
+
+function flashRotInfo() {
+  document.getElementById('rotInfo').textContent = autoRotate ? 'AUTO · ω 0.4' : 'MANUAL';
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  if (autoRotate && !isDragging) {
+    globeGroup.rotation.y += rotSpeed;
+  }
+  // arc pulses
+  const time = performance.now() * 0.001;
+  markers.forEach(m => {
+    const s = 1 + Math.sin(time * 2 + m.pulse.userData.phase) * 0.15;
+    m.dot.scale.setScalar(s);
+    const pulseScale = 1 + ((time + m.pulse.userData.phase) % 1.5);
+    m.pulse.scale.setScalar(pulseScale);
+    m.pulse.material.opacity = Math.max(0, 0.6 - ((time + m.pulse.userData.phase) % 1.5) * 0.4);
+  });
+  arcs.forEach(a => {
+    if (a.pulse) {
+      a.pulse.userData.t = (a.pulse.userData.t + a.pulse.userData.speed) % 1;
+      a.pulse.position.copy(a.pulse.userData.curve.getPoint(a.pulse.userData.t));
+    }
+  });
+  // rotate outer rings
+  scene.children.forEach(c => {
+    if (c.userData && c.userData.spin) c.rotation.z += c.userData.spin;
+  });
+  renderer.render(scene, camera);
+}
+
+// =========================================================================
+// INIT
+// =========================================================================
+function init() {
+  runBoot();
+  renderTwinTicks();
+  renderCareer();
+  renderSkills();
+  renderTimeline();
+  tickClock(); setInterval(tickClock, 1000);
+  tickUptime(); setInterval(tickUptime, 60000);
+  tickSignal(); setInterval(tickSignal, 2200);
+  setTimeout(initGlobe, 200);
+}
+
+init();
+</script>
+
+</body>
+</html>
